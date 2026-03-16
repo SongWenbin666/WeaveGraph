@@ -17,6 +17,7 @@ from langgraph.graph.message import MessagesState
 from langgraph.prebuilt import ToolNode, tools_condition
 from typing_extensions import NotRequired, TypedDict
 
+from config.prompts import SYSTEM_PROMPT
 from memory.long_term_store import get_long_term_memories, save_long_term_memory
 from tools import ALL_TOOLS
 
@@ -30,12 +31,6 @@ LONG_MEMORY_TRIGGERS = re.compile(
     r"记住|我的偏好是|请记住|帮我记住|要记住",
     re.IGNORECASE,
 )
-
-SYSTEM_PROMPT = """你是一个有帮助的助手，具备以下能力：
-1. 工具：你可以使用提供的工具（如搜索、计算、查时间等）来回答用户问题，需要时请主动调用工具。
-2. 短期记忆：当前对话中的历史消息会作为上下文提供给你，请基于上下文进行连贯对话。
-3. 长期记忆：你会看到来自过往对话的长期记忆（用户偏好、重要事实等），请优先依据这些信息回答相关问题；当用户明确要求“记住”某件事时，请将关键信息写入长期记忆。
-请用简洁、准确的方式回答，并在需要时先调用工具再回复。"""
 
 
 class AgentState(MessagesState):

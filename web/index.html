@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WeaveGraph 聊天 Agent</title>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #1a1a1f;
+      --border: #2a2a32;
+      --text: #e4e4e7;
+      --text-muted: #71717a;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --user-bg: #2e2e3a;
+      --assistant-bg: #252530;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    .thread-id-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .thread-id-wrap label { color: var(--text-muted); font-size: 0.875rem; }
+    .thread-id-wrap input {
+      width: 140px;
+      padding: 0.35rem 0.6rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.875rem;
+    }
+    .memory-bar {
+      display: flex;
+      gap: 1.5rem;
+      padding: 0.5rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .memory-bar span { margin-right: 0.25rem; }
+    main {
+      flex: 1;
+      overflow: auto;
+      padding: 1rem;
+      max-width: 48rem;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .message {
+      margin-bottom: 1rem;
+      padding: 0.9rem 1rem;
+      border-radius: 10px;
+      line-height: 1.5;
+    }
+    .message.user { background: var(--user-bg); margin-left: 1.5rem; }
+    .message.assistant { background: var(--assistant-bg); margin-right: 1.5rem; }
+    .message .role { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.35rem; }
+    .message .content { white-space: pre-wrap; word-break: break-word; }
+    .tool-calls {
+      margin-top: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .tool-calls summary {
+      padding: 0.4rem 0.6rem;
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: var(--accent);
+    }
+    .tool-calls pre {
+      margin: 0;
+      padding: 0.6rem;
+      font-size: 0.75rem;
+      background: var(--bg);
+      color: var(--text-muted);
+      overflow-x: auto;
+    }
+    .tool-call-item { padding: 0.5rem 0.6rem; border-top: 1px solid var(--border); }
+    .tool-call-item .name { color: var(--accent); font-weight: 500; }
+    .long-preview {
+      margin-top: 0.25rem;
+      padding-left: 1rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .long-preview li { margin: 0.2rem 0; }
+    footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .input-row {
+      display: flex;
+      gap: 0.5rem;
+      max-width: 48rem;
+      margin: 0 auto;
+    }
+    .input-row textarea {
+      flex: 1;
+      min-height: 44px;
+      max-height: 120px;
+      padding: 0.6rem 0.8rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+      resize: none;
+    }
+    .input-row textarea:focus { outline: none; border-color: var(--accent); }
+    .input-row button {
+      padding: 0.5rem 1.2rem;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .input-row button:hover { background: var(--accent-hover); }
+    .input-row button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .loading { opacity: 0.7; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>WeaveGraph 聊天 Agent</h1>
+    <div class="thread-id-wrap">
+      <label for="threadId">会话 ID</label>
+      <input type="text" id="threadId" placeholder="可选，用于长期记忆" />
+    </div>
+  </header>
+  <div class="memory-bar">
+    <div><span>短期记忆</span><strong id="shortCount">0</strong> 条消息</div>
+    <div><span>长期记忆</span><strong id="longCount">0</strong> 条</div>
+    <ul id="longPreview" class="long-preview" style="list-style: none; margin: 0; padding: 0;"></ul>
+  </div>
+  <main id="chat"></main>
+  <footer>
+    <div class="input-row">
+      <textarea id="input" placeholder="输入消息，按 Enter 发送..." rows="1"></textarea>
+      <button id="send">发送</button>
+    </div>
+  </footer>
+  <script>
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const threadIdEl = document.getElementById('threadId');
+    const shortCountEl = document.getElementById('shortCount');
+    const longCountEl = document.getElementById('longCount');
+    const longPreviewEl = document.getElementById('longPreview');
+
+    let messages = [];
+
+    function renderMessage(msg) {
+      const div = document.createElement('div');
+      div.className = 'message ' + msg.role;
+      div.innerHTML = '<div class="role">' + (msg.role === 'user' ? '用户' : '助手') + '</div>';
+      const content = document.createElement('div');
+      content.className = 'content';
+      content.textContent = msg.content || '';
+      div.appendChild(content);
+      if (msg.tool_calls && msg.tool_calls.length) {
+        const details = document.createElement('details');
+        details.className = 'tool-calls';
+        details.innerHTML = '<summary>工具调用 ' + msg.tool_calls.length + ' 次</summary>';
+        msg.tool_calls.forEach(t => {
+          const item = document.createElement('div');
+          item.className = 'tool-call-item';
+          item.innerHTML = '<div class="name">' + escapeHtml(t.name) + '</div><pre>' + escapeHtml(JSON.stringify(t.args, null, 2)) + '\n→ ' + escapeHtml(t.result?.slice(0, 300) || '') + (t.result && t.result.length > 300 ? '…' : '') + '</pre>';
+          details.appendChild(item);
+        });
+        div.appendChild(details);
+      }
+      return div;
+    }
+
+    function escapeHtml(s) {
+      if (s == null) return '';
+      const el = document.createElement('div');
+      el.textContent = s;
+      return el.innerHTML;
+    }
+
+    function render() {
+      chatEl.innerHTML = '';
+      messages.forEach(m => chatEl.appendChild(renderMessage(m)));
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function updateMemoryBar(res) {
+      shortCountEl.textContent = res.short_term_count ?? 0;
+      longCountEl.textContent = res.long_term_count ?? 0;
+      longPreviewEl.innerHTML = '';
+      (res.long_term_preview || []).forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = t.slice(0, 60) + (t.length > 60 ? '…' : '');
+        longPreviewEl.appendChild(li);
+      });
+    }
+
+    async function send() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = '';
+      messages.push({ role: 'user', content: text });
+      render();
+      sendBtn.disabled = true;
+      chatEl.classList.add('loading');
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: messages.map(m => ({ role: m.role, content: m.content })),
+            thread_id: threadIdEl.value.trim() || null
+          })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        messages = data.messages || [];
+        render();
+        updateMemoryBar(data);
+      } catch (e) {
+        messages.push({ role: 'assistant', content: '请求失败: ' + e.message });
+        render();
+      } finally {
+        sendBtn.disabled = false;
+        chatEl.classList.remove('loading');
+      }
+    }
+
+    sendBtn.addEventListener('click', send);
+    inputEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+    render();
+  </script>
+</body>
+</html>

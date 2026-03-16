@@ -13,3 +13,7 @@ ddgs>=9.0.0
 
 # 环境变量
 python-dotenv>=1.0.0
+
+# 阶段六：Web 服务
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
