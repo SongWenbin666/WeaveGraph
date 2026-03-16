@@ -24,7 +24,13 @@
    python scripts/test_agent_graph.py
    ```
 
-## 项目结构（阶段一 + 二）
+5. **阶段三验证**：短期记忆多轮对话（同上需 API Key）：
+
+   ```bash
+   python scripts/test_short_memory.py
+   ```
+
+## 项目结构（阶段一～三）
 
 ```
 WeaveGraph/
@@ -41,7 +47,8 @@ WeaveGraph/
 │   └── time.py                # 当前日期时间
 ├── scripts/
 │   ├── verify_tools.py        # 工具单独调用验证（阶段一）
-│   └── test_agent_graph.py    # Agent 图端到端测试（阶段二）
+│   ├── test_agent_graph.py   # Agent 图端到端测试（阶段二）
+│   └── test_short_memory.py   # 短期记忆多轮对话验证（阶段三）
 ├── .env.example
 ├── requirements.txt
 └── README.md
@@ -51,3 +58,4 @@ WeaveGraph/
 
 - **阶段一**：依赖与配置、`tools/` 工具模块、`scripts/verify_tools.py` 验证。
 - **阶段二**：`graph/agent_graph.py` 中 StateGraph（messages 状态、agent 节点 + ToolNode、条件边）、`create_agent_graph()` 编译图；`scripts/test_agent_graph.py` 端到端验证（如“3+5 等于多少”“现在几点”）。
+- **阶段三**：短期记忆：agent 节点内仅将最近 `SHORT_MEMORY_WINDOW`（默认 20）条消息传入 LLM，图状态仍保留全部消息；`scripts/test_short_memory.py` 多轮对话验证（“我叫小明” → “我叫什么” → 应回答“小明”）。

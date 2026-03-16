@@ -1,6 +1,7 @@
 """
-阶段二：LangGraph Agent 图。
+阶段二 + 三：LangGraph Agent 图与短期记忆。
 状态含 messages；节点：agent（LLM + 工具绑定）、tools（ToolNode）；边：agent → tools | END，tools → agent。
+短期记忆：调用 LLM 前仅传入最近 SHORT_MEMORY_WINDOW 条消息，避免上下文过长。
 """
 
 import os
@@ -9,13 +10,16 @@ from typing import Any
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
-from langgraph.graph import START, StateGraph, add_messages
+from langgraph.graph import START, StateGraph
 from langgraph.graph.message import MessagesState
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from tools import ALL_TOOLS
 
 load_dotenv()
+
+# 短期记忆：传入 LLM 的最近消息条数（图状态中仍保留全部，仅限制发给模型的上下文）
+SHORT_MEMORY_WINDOW = 20
 
 
 def _get_llm() -> ChatOpenAI:
@@ -32,9 +36,12 @@ def _get_llm() -> ChatOpenAI:
 
 
 def _agent_node(state: MessagesState) -> dict[str, Any]:
-    """Agent 节点：读取 messages，调用带工具的 LLM，返回 AIMessage。"""
+    """Agent 节点：读取 messages，仅将最近 SHORT_MEMORY_WINDOW 条传入 LLM，返回 AIMessage。"""
+    messages = state["messages"]
+    if len(messages) > SHORT_MEMORY_WINDOW:
+        messages = list(messages[-SHORT_MEMORY_WINDOW:])
     llm = _get_llm().bind_tools(ALL_TOOLS)
-    response = llm.invoke(state["messages"])
+    response = llm.invoke(messages)
     return {"messages": [response]}
 
 
