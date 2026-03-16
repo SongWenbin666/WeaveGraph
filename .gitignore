@@ -1,0 +1,17 @@
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# 配置与本地数据
+.env
+data/
+docs
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
